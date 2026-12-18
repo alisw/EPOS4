@@ -286,6 +286,9 @@ void fillhepmc_(int *_iextree, int *_ihepmc3, int *_nevt, float *_eng, float *_d
 
   // *** Defining the beam particles *** //
   int start_particle_loop = 0;
+  //  Index of a single-nucleon target in the EPOS particle list when the
+  //  projectile is a nucleus (-1 if none): written as beam, not as a particle
+  int skip_targ_beam = -1;
 
   //  * A,Z *  //
   int A_proj = *_iprojA;
@@ -331,14 +334,20 @@ void fillhepmc_(int *_iextree, int *_ihepmc3, int *_nevt, float *_eng, float *_d
     energy_beam2 = *_eng * 0.5 * A_targ;
     //  Other cases (single hadrons/leptons...)
   } else {
+    //  The EPOS particle list starts with the A_proj projectile nucleons,
+    //  followed by the target ones: the single-nucleon target is entry A_proj
     //  ID
-    id_epostopdg_(&_id[1], &id_targ);
+    id_epostopdg_(&_id[A_proj], &id_targ);
     //  Mass
-    mass_beam2 = _m[1];
+    mass_beam2 = _m[A_proj];
     //  Energy
     energy_beam2 = *_eng * 0.5;
-    //  Starting particle loop index later, to avoid double-counting
-    start_particle_loop = 2;
+    //  Skip the target entry later, to avoid double-counting
+    if (A_proj > 1) {
+      skip_targ_beam = A_proj;
+    } else {
+      start_particle_loop = 2;
+    }
   }
 
   //  * Boost in different frame if necessary *  //
@@ -540,6 +549,8 @@ void fillhepmc_(int *_iextree, int *_ihepmc3, int *_nevt, float *_eng, float *_d
 
     // *** Loop over the EPOS particle list *** //
     for (int p = start_particle_loop; p < np; p++) {
+      if (p == skip_targ_beam)
+        continue;
 
       // ***** For weak or EM decayed particles ***** //
       if (_ist[p] == ist2 && used[p] != 1) {
@@ -889,6 +900,8 @@ void fillhepmc_(int *_iextree, int *_ihepmc3, int *_nevt, float *_eng, float *_d
 
     // *** Loop over the EPOS particle list *** //
     for (int p = start_particle_loop; p < np; p++) {
+      if (p == skip_targ_beam)
+        continue;
       if (_ist[p] == 3 && used[p] == -1) {
         // Translate ID
         idpdg = 99;
